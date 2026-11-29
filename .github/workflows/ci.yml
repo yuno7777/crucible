@@ -1,0 +1,84 @@
+name: CRUCIBLE CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-backend-and-evals:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: crucible
+          POSTGRES_PASSWORD: crucible
+          POSTGRES_DB: crucible
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://crucible:crucible@localhost:5432/crucible
+      SANDBOX_DATABASE_URL: postgresql+psycopg://crucible:crucible@localhost:5432/crucible_sandbox
+      CRUCIBLE_BACKEND_URL: http://localhost:8000
+      CRUCIBLE_SANDBOX_URL: http://localhost:8001
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Sync Python dependencies
+        run: uv sync --dev
+
+      - name: Create sandbox database & enable pgvector
+        run: |
+          uv run python -c "
+          import psycopg
+          with psycopg.connect('postgresql://crucible:crucible@localhost:5432/crucible', autocommit=True) as conn:
+              conn.execute('CREATE EXTENSION IF NOT EXISTS vector')
+              conn.execute('CREATE DATABASE crucible_sandbox')
+          "
+
+      - name: Lint with Ruff
+        run: uv run ruff check .
+
+      - name: Run unit and integration tests
+        run: uv run pytest -v
+
+      - name: Boot local Sandbox & Backend and run smoke ablation
+        run: |
+          uv run uvicorn crucible_sandbox.main:app --host 127.0.0.1 --port 8001 &
+          uv run uvicorn crucible_backend.main:app --host 127.0.0.1 --port 8000 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health && curl -sf http://127.0.0.1:8001/health; then
+              break
+            fi
+            sleep 1
+          done
+          uv run crucible run-ablation --smoke --output artifacts/benchmarks/ci_smoke.json
+          uv run crucible ci-gate --report artifacts/benchmarks/ci_smoke.json --harness H3_retry_capped_routed --min-pass-pow-k 0.70
+          if uv run crucible ci-gate --report artifacts/benchmarks/ci_smoke.json --harness H0_baseline --min-pass-pow-k 0.70; then
+            echo "ERROR: H0_baseline should have been blocked by binary safety gate"
+            exit 1
+          fi
+
+  web-dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: npm run lint
+      - run: npm run build
