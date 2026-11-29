@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "crucible"
+version = "0.1.0"
+description = "CRUCIBLE: Agent Trace-Eval & Ablation Harness with OTLP ingestion, pgvector failure autopsy, pinned enterprise sandbox, and binary safety gates."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0.35",
+    "asyncpg>=0.30",
+    "psycopg[binary]>=3.2",
+    "pgvector>=0.3.6",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "scikit-learn>=1.5",
+    "typer>=0.12",
+    "rich>=13.9",
+    "opentelemetry-api>=1.27",
+    "opentelemetry-sdk>=1.27",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.7",
+    "playwright>=1.48",
+    "pypdf>=5.0",
+    "pypdfium2>=4.30",
+    "pillow>=13.0.0",
+]
+
+[project.scripts]
+crucible = "crucible_cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "backend/crucible_backend",
+    "crucible_sdk/crucible_sdk",
+    "sandbox/crucible_sandbox",
+    "evals/crucible_evals",
+    "cli/crucible_cli",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "crucible_backend",
+    "crucible_sdk",
+    "crucible_sandbox",
+    "crucible_evals",
+    "crucible_cli",
+]

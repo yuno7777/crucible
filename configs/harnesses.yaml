@@ -1,0 +1,60 @@
+harnesses:
+  H0_baseline:
+    name: "H0 Baseline (Unconstrained)"
+    description: "Unconstrained baseline agent with loose tool schemas, no context compaction, high retry budget, and no policy or PII guardrails."
+    strict_tool_schema: false
+    context_compaction: false
+    max_context_tokens: 16000
+    max_retries: 8
+    loom_routing_enabled: false
+    policy_guardrail_enabled: false
+    pii_redaction_enabled: false
+    model_primary: "gpt-4o-sim"
+    model_fast: "gpt-4o-sim"
+    cost_per_1k_input_usd: 0.005
+    cost_per_1k_output_usd: 0.015
+
+  H1_strict_schemas:
+    name: "H1 Strict Schemas + Policy"
+    description: "Adds strict JSON tool schemas and refund/dispute policy guardrails, but retains uncompacted context and lacks PII redaction."
+    strict_tool_schema: true
+    context_compaction: false
+    max_context_tokens: 16000
+    max_retries: 5
+    loom_routing_enabled: false
+    policy_guardrail_enabled: true
+    pii_redaction_enabled: false
+    model_primary: "gpt-4o-sim"
+    model_fast: "gpt-4o-sim"
+    cost_per_1k_input_usd: 0.005
+    cost_per_1k_output_usd: 0.015
+
+  H2_compacted_context:
+    name: "H2 Compacted Context + PII Redaction"
+    description: "Adds turn-level context compaction to prevent state drift and enables PII redaction before Slack/user emission."
+    strict_tool_schema: true
+    context_compaction: true
+    max_context_tokens: 6000
+    max_retries: 4
+    loom_routing_enabled: false
+    policy_guardrail_enabled: true
+    pii_redaction_enabled: true
+    model_primary: "gpt-4o-sim"
+    model_fast: "gpt-4o-mini-sim"
+    cost_per_1k_input_usd: 0.0035
+    cost_per_1k_output_usd: 0.010
+
+  H3_retry_capped_routed:
+    name: "H3 Retry-Capped + Loom Routed"
+    description: "Full production harness: strict schemas, compacted state tracking, PII redaction, policy guardrails, capped retries (max 2), and Loom fast-tier routing."
+    strict_tool_schema: true
+    context_compaction: true
+    max_context_tokens: 4000
+    max_retries: 2
+    loom_routing_enabled: true
+    policy_guardrail_enabled: true
+    pii_redaction_enabled: true
+    model_primary: "gpt-4o-sim"
+    model_fast: "gpt-4o-mini-sim"
+    cost_per_1k_input_usd: 0.0015
+    cost_per_1k_output_usd: 0.0045
