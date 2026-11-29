@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Flame, RefreshCw } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Icon } from "@astryxdesign/core/Icon";
+import { HStack, Layout, LayoutContent, LayoutHeader, VStack } from "@astryxdesign/core/Layout";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { Theme } from "@astryxdesign/core/theme";
+import { ArrowPathIcon, MoonIcon, SunIcon } from "@heroicons/react/24/outline";
+import { defaultThemeSlug, themes } from "@/astryx-themes";
 import {
   api,
   type FailureCluster,
@@ -16,6 +25,7 @@ import { TraceReplay } from "@/components/TraceReplay";
 import { FailureAutopsy } from "@/components/FailureAutopsy";
 
 export default function DashboardPage() {
+  const [mode, setMode] = useState<"light" | "dark">("light");
   const [pareto, setPareto] = useState<ParetoPoint[]>([]);
   const [clusters, setClusters] = useState<FailureCluster[]>([]);
   const [safety, setSafety] = useState<SafetySummary | null>(null);
@@ -82,60 +92,98 @@ export default function DashboardPage() {
     safety?.harnesses.find((h) => h.latest_run_at)?.latest_run_at ?? null;
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#4C1D95] flex items-center justify-center shadow-lg shadow-[#7C3AED]/25">
-            <Flame className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">
-              CRUCIBLE
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Agent Trace-Eval &amp; Ablation Harness · OTLP + pgvector + Pinned Sandbox
-            </p>
-          </div>
-        </div>
+    <Theme theme={themes[defaultThemeSlug]} mode={mode}>
+      <Layout
+        height="fill"
+        header={
+          <LayoutHeader padding={4}>
+            <HStack hAlign="between" vAlign="center" wrap="wrap" gap={4}>
+              <VStack gap={0.5}>
+                <Heading level={3} accessibilityLevel={1}>
+                  CRUCIBLE
+                </Heading>
+                <Text type="supporting" color="secondary">
+                  Agent Trace-Eval &amp; Ablation Harness · OTLP + pgvector + Pinned Sandbox
+                </Text>
+              </VStack>
 
-        <button
-          type="button"
-          onClick={() => void loadAll()}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-zinc-200 transition disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh Telemetry
-        </button>
-      </header>
+              <HStack gap={3} vAlign="center">
+                <SegmentedControl
+                  label="Color theme"
+                  size="sm"
+                  value={mode}
+                  onChange={(v) => setMode(v === "dark" ? "dark" : "light")}
+                >
+                  <SegmentedControlItem
+                    value="light"
+                    label="Light"
+                    icon={<Icon icon={SunIcon} size="xsm" />}
+                  />
+                  <SegmentedControlItem
+                    value="dark"
+                    label="Dark"
+                    icon={<Icon icon={MoonIcon} size="xsm" />}
+                  />
+                </SegmentedControl>
 
-      {error && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 text-xs text-rose-200 font-mono">
-          Backend Connection Notice: {error}
-        </div>
-      )}
+                <Button
+                  label="Refresh Telemetry"
+                  variant="secondary"
+                  size="sm"
+                  isLoading={refreshing}
+                  icon={<Icon icon={ArrowPathIcon} size="sm" />}
+                  onClick={() => void loadAll()}
+                />
+              </HStack>
+            </HStack>
+          </LayoutHeader>
+        }
+        content={
+          <LayoutContent role="main" padding={6}>
+            <VStack gap={6}>
+              {error && (
+                <Banner
+                  status="error"
+                  title="Backend Connection Notice"
+                  description={error}
+                />
+              )}
 
-      <SafetyGateBanner safety={safety} activeTimestamp={activeTimestamp} />
+              <SafetyGateBanner
+                safety={safety}
+                pareto={pareto}
+                clusterCount={clusters.length}
+                activeTimestamp={activeTimestamp}
+              />
 
-      <ParetoChart
-        points={pareto}
-        selectedHarness={selectedHarness}
-        onSelectHarness={(hid) => setSelectedHarness(hid)}
+              <Divider />
+
+              <ParetoChart
+                points={pareto}
+                selectedHarness={selectedHarness}
+                onSelectHarness={(hid) => setSelectedHarness(hid)}
+              />
+
+              <Divider />
+
+              <FailureAutopsy
+                clusters={clusters}
+                onInspectTrace={(tid) => void loadTraceDetail(tid)}
+              />
+
+              <Divider />
+
+              <TraceReplay
+                traces={traces}
+                selectedTraceId={selectedTraceId}
+                traceDetail={traceDetail}
+                loadingDetail={loadingDetail}
+                onSelectTrace={(tid) => void loadTraceDetail(tid)}
+              />
+            </VStack>
+          </LayoutContent>
+        }
       />
-
-      <FailureAutopsy
-        clusters={clusters}
-        onInspectTrace={(tid) => void loadTraceDetail(tid)}
-      />
-
-      <TraceReplay
-        traces={traces}
-        selectedTraceId={selectedTraceId}
-        traceDetail={traceDetail}
-        loadingDetail={loadingDetail}
-        onSelectTrace={(tid) => void loadTraceDetail(tid)}
-      />
-    </main>
+    </Theme>
   );
 }

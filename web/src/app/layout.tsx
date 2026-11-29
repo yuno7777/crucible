@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "CRUCIBLE — Agent Trace-Eval & Ablation Harness",
   description:
-    "OpenTelemetry-native agent trace explorer, pass^k Pareto frontier dashboard, and semantic failure autopsy.",
+    "OpenTelemetry-native agent trace explorer, pass^k Pareto frontier analytics, and pgvector failure autopsy.",
 };
 
 export default function RootLayout({
@@ -13,10 +13,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#0A0A0A] text-zinc-100 antialiased">
-        {children}
-      </body>
+    <html lang="en">
+      <body>{children}</body>
     </html>
   );
 }

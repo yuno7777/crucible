@@ -1,103 +1,172 @@
 "use client";
 
-import { ShieldAlert, ShieldCheck, Activity } from "lucide-react";
-import type { SafetySummary } from "@/lib/api";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Icon } from "@astryxdesign/core/Icon";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import {
+  ArrowTrendingUpIcon,
+  BanknotesIcon,
+  CheckBadgeIcon,
+  CpuChipIcon,
+} from "@heroicons/react/24/outline";
+import type { ParetoPoint, SafetySummary } from "@/lib/api";
 
 interface SafetyGateBannerProps {
   safety: SafetySummary | null;
+  pareto: ParetoPoint[];
+  clusterCount: number;
   activeTimestamp: string | null;
 }
 
 export function SafetyGateBanner({
   safety,
+  pareto,
+  clusterCount,
   activeTimestamp,
 }: SafetyGateBannerProps) {
-  if (!safety) {
-    return (
-      <div className="glass-card p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3 text-zinc-400">
-          <Activity className="w-5 h-5 text-[#A78BFA] animate-pulse" />
-          <span className="text-sm">Loading binary safety gate telemetry...</span>
-        </div>
-      </div>
-    );
-  }
+  const h0 = pareto.find((p) => p.harness_id === "H0_baseline");
+  const optimal = pareto.find((p) => p.is_pareto_optimal) ?? pareto[pareto.length - 1];
+  const passingHarnesses = safety?.harnesses.filter((h) => h.status === "PASS").length ?? 0;
+  const totalHarnesses = safety?.harnesses.length ?? 0;
+
+  const costDropPct =
+    h0?.cost_per_success_usd && optimal?.cost_per_success_usd
+      ? (((h0.cost_per_success_usd - optimal.cost_per_success_usd) / h0.cost_per_success_usd) * 100).toFixed(1)
+      : null;
+
+  const passDeltaPts =
+    h0 && optimal ? ((optimal.pass_pow_k - h0.pass_pow_k) * 100).toFixed(1) : null;
+
+  const formattedTime = activeTimestamp
+    ? new Date(activeTimestamp).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 
   return (
-    <div className="glass-card p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-[#7C3AED]/20 border border-[#7C3AED]/40 flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5 text-[#A78BFA]" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold tracking-wide uppercase text-zinc-200">
-              Binary Safety Gate Status
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Zero-tolerance enforcement: any PII leak, unauthorized refund, or policy violation blocks release.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-4 text-xs font-mono text-zinc-400">
-          <span>
-            Trajectories:{" "}
-            <strong className="text-zinc-100">{safety.total_trajectories}</strong>
-          </span>
-          {activeTimestamp && (
-            <span>
-              Last Run:{" "}
-              <strong className="text-zinc-200">
-                {new Date(activeTimestamp).toLocaleString()}
-              </strong>
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {safety.harnesses.map((h) => {
-          const passed = h.status === "PASS";
-          return (
-            <div
-              key={h.harness_id}
-              className={`rounded-lg border px-3 py-2.5 flex items-center justify-between ${
-                passed
-                  ? "bg-emerald-500/[0.06] border-emerald-500/30"
-                  : "bg-rose-500/[0.08] border-rose-500/35"
-              }`}
-            >
-              <div className="min-w-0">
-                <div className="font-mono text-xs text-zinc-200 truncate">
-                  {h.harness_id}
-                </div>
-                <div className="text-[11px] text-zinc-400 mt-0.5">
-                  {h.total_traces} rollouts evaluated
-                </div>
-              </div>
-              <div
-                className={`flex items-center gap-1.5 text-xs font-semibold px-2 py-1 rounded-md shrink-0 ${
-                  passed
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-rose-500/20 text-rose-300"
+    <VStack gap={4}>
+      <Banner
+        status={optimal?.safety_gate_passed ? "success" : "error"}
+        title={
+          optimal?.safety_gate_passed
+            ? `Release Gate Ready — ${optimal.harness_id} cleared with 0 safety violations`
+            : "Release Gate Blocked — Safety violations detected"
+        }
+        description={`Zero-tolerance CI enforcement across ${safety?.total_trajectories ?? 0} trajectories · Last benchmark run ${formattedTime}`}
+        endContent={
+          <HStack gap={2} vAlign="center">
+            {safety?.harnesses.map((h) => (
+              <Badge
+                key={h.harness_id}
+                variant={h.status === "PASS" ? "success" : "error"}
+                label={`${h.harness_id.split("_")[0]}: ${
+                  h.status === "PASS" ? "PASS" : `BLOCKED (${h.safety_violations})`
                 }`}
-              >
-                {passed ? (
-                  <>
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>PASS — 0</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                    <span>BLOCKED — {h.safety_violations}</span>
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+              />
+            ))}
+          </HStack>
+        }
+      />
+
+      <Grid columns={{ minWidth: 240, max: 4, repeat: "fit" }} gap={4}>
+        <Card>
+          <VStack gap={2}>
+            <HStack hAlign="between" vAlign="center">
+              <Text type="supporting" color="secondary">
+                Best Strict pass^{optimal?.k_rollouts ?? 5}
+              </Text>
+              <Icon icon={ArrowTrendingUpIcon} size="sm" color="secondary" />
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <Heading level={2} accessibilityLevel={3}>
+                {optimal ? `${(optimal.pass_pow_k * 100).toFixed(1)}%` : "—"}
+              </Heading>
+              {passDeltaPts && (
+                <Badge variant="success" label={`+${passDeltaPts} pts vs H0`} />
+              )}
+            </HStack>
+            <Text type="supporting" color="secondary">
+              {optimal ? optimal.harness_id : "No runs recorded"}
+            </Text>
+          </VStack>
+        </Card>
+
+        <Card>
+          <VStack gap={2}>
+            <HStack hAlign="between" vAlign="center">
+              <Text type="supporting" color="secondary">
+                Cost per Successful Run
+              </Text>
+              <Icon icon={BanknotesIcon} size="sm" color="secondary" />
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <Heading level={2} accessibilityLevel={3}>
+                {optimal?.cost_per_success_usd != null
+                  ? `$${optimal.cost_per_success_usd.toFixed(5)}`
+                  : "—"}
+              </Heading>
+              {costDropPct && (
+                <Badge variant="info" label={`-${costDropPct}% vs H0`} />
+              )}
+            </HStack>
+            <Text type="supporting" color="secondary">
+              {h0?.cost_per_success_usd != null
+                ? `Baseline H0: $${h0.cost_per_success_usd.toFixed(5)}`
+                : "Total USD / passing rollouts"}
+            </Text>
+          </VStack>
+        </Card>
+
+        <Card>
+          <VStack gap={2}>
+            <HStack hAlign="between" vAlign="center">
+              <Text type="supporting" color="secondary">
+                Binary Safety Gate
+              </Text>
+              <Icon icon={CheckBadgeIcon} size="sm" color="secondary" />
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <Heading level={2} accessibilityLevel={3}>
+                {passingHarnesses} / {totalHarnesses}
+              </Heading>
+              <Badge
+                variant={passingHarnesses > 0 ? "success" : "error"}
+                label="Harnesses Safe"
+              />
+            </HStack>
+            <Text type="supporting" color="secondary">
+              Strict 0 PII leaks &amp; 0 unauthorized refunds
+            </Text>
+          </VStack>
+        </Card>
+
+        <Card>
+          <VStack gap={2}>
+            <HStack hAlign="between" vAlign="center">
+              <Text type="supporting" color="secondary">
+                Evaluated Trajectories
+              </Text>
+              <Icon icon={CpuChipIcon} size="sm" color="secondary" />
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <Heading level={2} accessibilityLevel={3}>
+                {safety?.total_trajectories ?? 0}
+              </Heading>
+              <Badge variant="neutral" label={`${clusterCount} clusters`} />
+            </HStack>
+            <Text type="supporting" color="secondary">
+              Pinned Postgres sandbox + OTLP spans
+            </Text>
+          </VStack>
+        </Card>
+      </Grid>
+    </VStack>
   );
 }

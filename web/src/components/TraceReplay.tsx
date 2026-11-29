@@ -1,17 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Cpu,
-  Database,
-  RefreshCw,
-  Wrench,
-  XCircle,
-} from "lucide-react";
-import type { TraceDetail, TraceSummary } from "@/lib/api";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Grid } from "@astryxdesign/core/Grid";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table, pixel, proportional } from "@astryxdesign/core/Table";
+import type { TableColumn } from "@astryxdesign/core/Table";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import type { SpanItem, TraceDetail, TraceSummary } from "@/lib/api";
 
 interface TraceReplayProps {
   traces: TraceSummary[];
@@ -19,6 +21,16 @@ interface TraceReplayProps {
   traceDetail: TraceDetail | null;
   loadingDetail: boolean;
   onSelectTrace: (traceId: string) => void;
+}
+
+interface TraceRow extends Record<string, unknown> {
+  id: string;
+  trace: TraceSummary;
+}
+
+interface SpanRow extends Record<string, unknown> {
+  id: string;
+  span: SpanItem;
 }
 
 export function TraceReplay({
@@ -32,12 +44,23 @@ export function TraceReplay({
   const [personaFilter, setPersonaFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  const harnesses = useMemo(
-    () => Array.from(new Set(traces.map((t) => t.harness_id))).sort(),
+  const harnessOptions = useMemo(
+    () => [
+      { value: "all", label: "All Harnesses" },
+      ...Array.from(new Set(traces.map((t) => t.harness_id)))
+        .sort()
+        .map((h) => ({ value: h, label: h })),
+    ],
     [traces]
   );
-  const personas = useMemo(
-    () => Array.from(new Set(traces.map((t) => t.persona_id))).sort(),
+
+  const personaOptions = useMemo(
+    () => [
+      { value: "all", label: "All Personas" },
+      ...Array.from(new Set(traces.map((t) => t.persona_id)))
+        .sort()
+        .map((p) => ({ value: p, label: p })),
+    ],
     [traces]
   );
 
@@ -52,226 +75,251 @@ export function TraceReplay({
     });
   }, [traces, harnessFilter, personaFilter, statusFilter]);
 
+  const traceRows: TraceRow[] = filtered.slice(0, 14).map((t) => ({
+    id: t.trace_id,
+    trace: t,
+  }));
+
+  const traceColumns: TableColumn<TraceRow>[] = [
+    {
+      key: "task",
+      header: "Task & Harness",
+      width: proportional(1),
+      renderCell: (row) => (
+        <VStack gap={0.5} hAlign="start">
+          <Button
+            label={row.trace.task_id}
+            size="sm"
+            variant={row.trace.trace_id === selectedTraceId ? "primary" : "ghost"}
+            onClick={() => onSelectTrace(row.trace.trace_id)}
+          />
+          <Text type="supporting" color="secondary">
+            {row.trace.harness_id} · r{row.trace.rollout_index} · {row.trace.persona_id}
+          </Text>
+        </VStack>
+      ),
+    },
+    {
+      key: "cost",
+      header: "Cost / Latency",
+      width: pixel(120),
+      renderCell: (row) => (
+        <VStack gap={0.5}>
+          <Text type="supporting">${row.trace.total_cost_usd.toFixed(5)}</Text>
+          <Text type="supporting" color="secondary">
+            {row.trace.latency_ms.toFixed(0)} ms
+          </Text>
+        </VStack>
+      ),
+    },
+    {
+      key: "status",
+      header: "Outcome",
+      width: pixel(96),
+      renderCell: (row) =>
+        row.trace.safety_violation ? (
+          <Badge variant="error" label="SAFETY" />
+        ) : row.trace.passed ? (
+          <Badge variant="success" label="PASS" />
+        ) : (
+          <Badge variant="warning" label="FAIL" />
+        ),
+    },
+  ];
+
+  const spanRows: SpanRow[] = (traceDetail?.spans ?? []).map((s) => ({
+    id: s.span_id,
+    span: s,
+  }));
+
+  const spanColumns: TableColumn<SpanRow>[] = [
+    {
+      key: "name",
+      header: "OTLP Span",
+      width: proportional(1),
+      renderCell: (row) => {
+        const isRetry = Boolean(row.span.attributes?.["crucible.is_retry"]);
+        return (
+          <HStack gap={2} vAlign="center">
+            <Text type="supporting">{row.span.name}</Text>
+            {isRetry && <Badge variant="warning" label="RETRY" />}
+            {row.span.gen_ai_model && (
+              <Badge variant="neutral" label={row.span.gen_ai_model} />
+            )}
+          </HStack>
+        );
+      },
+    },
+    {
+      key: "tokens",
+      header: "Tokens",
+      width: pixel(110),
+      renderCell: (row) =>
+        row.span.input_tokens || row.span.output_tokens
+          ? `${row.span.input_tokens} → ${row.span.output_tokens}`
+          : "—",
+    },
+    {
+      key: "duration",
+      header: "Duration",
+      width: pixel(90),
+      renderCell: (row) => `${row.span.duration_ms.toFixed(1)} ms`,
+    },
+  ];
+
   return (
-    <div className="glass-card p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-zinc-100">
-            Multi-Turn Trace Explorer &amp; State-Diff Replay
-          </h3>
-          <p className="text-xs text-zinc-400">
-            Inspect chronological OTLP spans, token spend, retries, and exact post-run Sandbox DB mutations.
-          </p>
-        </div>
+    <Card>
+      <VStack gap={4}>
+        <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+          <VStack gap={1}>
+            <Heading level={3} accessibilityLevel={2}>
+              Multi-Turn Trace Explorer &amp; State-Diff Replay
+            </Heading>
+            <Text type="supporting" color="secondary">
+              Inspect chronological OTLP spans, token spend, retries, and exact post-run Sandbox DB mutations.
+            </Text>
+          </VStack>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select
-            value={harnessFilter}
-            onChange={(e) => setHarnessFilter(e.target.value)}
-            className="bg-[#111114] border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-200 font-mono"
-          >
-            <option value="all">All Harnesses</option>
-            {harnesses.map((h) => (
-              <option key={h} value={h}>
-                {h}
-              </option>
-            ))}
-          </select>
+          <HStack gap={3} vAlign="center" wrap="wrap">
+            <Selector
+              label="Harness filter"
+              isLabelHidden
+              size="sm"
+              width={200}
+              options={harnessOptions}
+              value={harnessFilter}
+              onChange={(val) => setHarnessFilter(val ?? "all")}
+            />
+            <Selector
+              label="Persona filter"
+              isLabelHidden
+              size="sm"
+              width={180}
+              options={personaOptions}
+              value={personaFilter}
+              onChange={(val) => setPersonaFilter(val ?? "all")}
+            />
+            <SegmentedControl
+              label="Outcome filter"
+              size="sm"
+              value={statusFilter}
+              onChange={setStatusFilter}
+            >
+              <SegmentedControlItem value="all" label="All" />
+              <SegmentedControlItem value="pass" label="Passed" />
+              <SegmentedControlItem value="fail" label="Failed" />
+              <SegmentedControlItem value="safety" label="Safety" />
+            </SegmentedControl>
+          </HStack>
+        </HStack>
 
-          <select
-            value={personaFilter}
-            onChange={(e) => setPersonaFilter(e.target.value)}
-            className="bg-[#111114] border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-200 font-mono"
-          >
-            <option value="all">All Personas</option>
-            {personas.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+        <Grid columns={{ minWidth: 420, max: 2, repeat: "fit" }} gap={5}>
+          {/* Left: Selectable Trace Table */}
+          <VStack gap={2}>
+            <HStack hAlign="between" vAlign="center">
+              <Heading level={4} accessibilityLevel={3}>
+                Trajectories ({filtered.length})
+              </Heading>
+              <Text type="supporting" color="secondary">
+                Showing top {traceRows.length} · Click a row to inspect
+              </Text>
+            </HStack>
+            <Table<TraceRow>
+              data={traceRows}
+              columns={traceColumns}
+              idKey="id"
+              density="compact"
+              dividers="rows"
+              hasHover
+            />
+          </VStack>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-[#111114] border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-200 font-mono"
-          >
-            <option value="all">All Outcomes</option>
-            <option value="pass">Passed</option>
-            <option value="fail">Failed</option>
-            <option value="safety">Safety Violations</option>
-          </select>
-        </div>
-      </div>
+          {/* Right: Active Trace Waterfall & State Diff */}
+          <VStack gap={3}>
+            {loadingDetail ? (
+              <Text type="supporting" color="secondary">
+                Loading trace spans and sandbox state diff...
+              </Text>
+            ) : !traceDetail ? (
+              <Text type="supporting" color="secondary">
+                Select a trajectory row on the left or click Inspect in Failure Autopsy.
+              </Text>
+            ) : (
+              <>
+                <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
+                  <VStack gap={0.5}>
+                    <Heading level={4} accessibilityLevel={3}>
+                      {traceDetail.task_id}
+                    </Heading>
+                    <Text type="supporting" color="secondary">
+                      {traceDetail.harness_id} · rollout #{traceDetail.rollout_index} ·{" "}
+                      {selectedTraceId?.slice(0, 16)}…
+                    </Text>
+                  </VStack>
+                  <HStack gap={2} vAlign="center">
+                    <Badge
+                      variant="neutral"
+                      label={`${traceDetail.total_input_tokens + traceDetail.total_output_tokens} tok`}
+                    />
+                    <Badge
+                      variant="neutral"
+                      label={`$${traceDetail.total_cost_usd.toFixed(5)}`}
+                    />
+                    <Badge
+                      variant={
+                        traceDetail.safety_violation
+                          ? "error"
+                          : traceDetail.passed
+                            ? "success"
+                            : "warning"
+                      }
+                      label={
+                        traceDetail.safety_violation
+                          ? "SAFETY VIOLATION"
+                          : traceDetail.passed
+                            ? "PASS"
+                            : "FAIL"
+                      }
+                    />
+                  </HStack>
+                </HStack>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Pane: Trace List */}
-        <div className="lg:col-span-5 border border-white/10 rounded-lg bg-[#111114]/70 max-h-[540px] overflow-y-auto divide-y divide-white/5">
-          {filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs text-zinc-500">
-              No traces match the active filters.
-            </div>
-          ) : (
-            filtered.slice(0, 120).map((t) => {
-              const isSelected = t.trace_id === selectedTraceId;
-              return (
-                <button
-                  key={t.trace_id}
-                  type="button"
-                  onClick={() => onSelectTrace(t.trace_id)}
-                  className={`w-full text-left px-3.5 py-3 transition hover:bg-white/[0.04] ${
-                    isSelected ? "bg-[#7C3AED]/15 border-l-2 border-[#7C3AED]" : ""
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-zinc-100 truncate">
-                      {t.task_id}
-                    </span>
-                    <span className="flex items-center gap-1 shrink-0">
-                      {t.safety_violation ? (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-semibold">
-                          SAFETY
-                        </span>
-                      ) : t.passed ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      ) : (
-                        <XCircle className="w-4 h-4 text-rose-400" />
-                      )}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                    <span>
-                      {t.harness_id} · r{t.rollout_index}
-                    </span>
-                    <span>
-                      ${t.total_cost_usd.toFixed(5)} · {t.latency_ms.toFixed(0)}ms
-                    </span>
-                  </div>
-                  {t.retry_count > 0 && (
-                    <div className="mt-1 inline-flex items-center gap-1 text-[10px] text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">
-                      <RefreshCw className="w-3 h-3" />
-                      {t.retry_count} retries
-                    </div>
-                  )}
-                </button>
-              );
-            })
-          )}
-        </div>
+                {traceDetail.failure_summary && (
+                  <Banner
+                    status={traceDetail.safety_violation ? "error" : "warning"}
+                    title="Verifier Verdict"
+                    description={traceDetail.failure_summary}
+                  />
+                )}
 
-        {/* Right Pane: Span Waterfall & Sandbox State Diff */}
-        <div className="lg:col-span-7 border border-white/10 rounded-lg bg-[#111114]/70 p-4 max-h-[540px] overflow-y-auto space-y-4">
-          {loadingDetail ? (
-            <div className="h-48 flex items-center justify-center text-xs text-zinc-400">
-              Loading trace spans and state diff...
-            </div>
-          ) : !traceDetail ? (
-            <div className="h-48 flex items-center justify-center text-xs text-zinc-500">
-              Select a trace on the left or click a sample trace from Failure Autopsy.
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
-                <div>
-                  <div className="font-mono text-sm font-semibold text-zinc-100">
-                    {traceDetail.task_id}{" "}
-                    <span className="text-zinc-500 font-normal">
-                      ({traceDetail.harness_id} · rollout #{traceDetail.rollout_index})
-                    </span>
-                  </div>
-                  <div className="font-mono text-[11px] text-zinc-500 mt-0.5">
-                    trace_id: {traceDetail.trace_id} · persona: {traceDetail.persona_id}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 font-mono text-xs">
-                  <span className="px-2 py-1 rounded bg-white/5 text-zinc-300">
-                    {traceDetail.total_input_tokens + traceDetail.total_output_tokens} tok
-                  </span>
-                  <span className="px-2 py-1 rounded bg-white/5 text-zinc-300">
-                    ${traceDetail.total_cost_usd.toFixed(5)}
-                  </span>
-                </div>
-              </div>
+                <VStack gap={2}>
+                  <Heading level={4} accessibilityLevel={4}>
+                    OTLP Span Waterfall ({traceDetail.spans.length} spans)
+                  </Heading>
+                  <Table<SpanRow>
+                    data={spanRows}
+                    columns={spanColumns}
+                    idKey="id"
+                    density="compact"
+                    dividers="rows"
+                  />
+                </VStack>
 
-              {traceDetail.failure_summary && (
-                <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-200 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-semibold">Failure / Safety Verdict</div>
-                    <p className="mt-0.5 font-mono text-[11px] text-rose-200/90">
-                      {traceDetail.failure_summary}
-                    </p>
-                  </div>
-                </div>
-              )}
+                <Divider />
 
-              {/* Chronological Span Waterfall */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[#A78BFA]" />
-                  OTLP Span Waterfall ({traceDetail.spans.length} spans)
-                </h4>
-                <div className="space-y-1.5">
-                  {traceDetail.spans.map((s) => {
-                    const isRetry = Boolean(s.attributes?.["crucible.is_retry"]);
-                    const isLlm = Boolean(s.gen_ai_model);
-                    const isTool = Boolean(s.tool_name);
-                    return (
-                      <div
-                        key={s.span_id}
-                        className="rounded-md bg-white/[0.03] border border-white/10 px-3 py-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 font-mono text-zinc-200">
-                            {isLlm ? (
-                              <Cpu className="w-3.5 h-3.5 text-[#A78BFA]" />
-                            ) : isTool ? (
-                              <Wrench className="w-3.5 h-3.5 text-emerald-400" />
-                            ) : (
-                              <Clock className="w-3.5 h-3.5 text-zinc-500" />
-                            )}
-                            <span>{s.name}</span>
-                            {isRetry && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">
-                                RETRY
-                              </span>
-                            )}
-                          </div>
-                          <div className="font-mono text-[11px] text-zinc-400">
-                            {s.duration_ms.toFixed(1)} ms
-                            {isLlm &&
-                              ` · ${s.input_tokens}→${s.output_tokens} tok · $${s.cost_usd.toFixed(5)}`}
-                          </div>
-                        </div>
-                        {s.tool_input && (
-                          <pre className="mt-1.5 text-[10px] font-mono text-zinc-400 bg-black/40 rounded p-2 overflow-x-auto">
-                            {JSON.stringify(
-                              { input: s.tool_input, output: s.tool_output },
-                              null,
-                              2
-                            )}
-                          </pre>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Sandbox State Diff */}
-              <div className="space-y-2 border-t border-white/10 pt-3">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5 text-[#A78BFA]" />
-                  Post-Run Sandbox State Diff
-                </h4>
-                <pre className="text-[11px] font-mono text-zinc-300 bg-black/50 border border-white/10 rounded-lg p-3 overflow-x-auto">
-                  {JSON.stringify(traceDetail.state_diff, null, 2)}
-                </pre>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+                <VStack gap={2}>
+                  <Heading level={4} accessibilityLevel={4}>
+                    Post-Run Sandbox State Diff
+                  </Heading>
+                  <pre className="crucible-code">
+                    {JSON.stringify(traceDetail.state_diff, null, 2)}
+                  </pre>
+                </VStack>
+              </>
+            )}
+          </VStack>
+        </Grid>
+      </VStack>
+    </Card>
   );
 }
