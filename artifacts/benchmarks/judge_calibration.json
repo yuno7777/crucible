@@ -1,0 +1,16 @@
+{
+  "judge_mode": "offline_deterministic_rubric",
+  "dataset_path": "evals/data/human_calibration_set.jsonl",
+  "sample_count": 30,
+  "cohen_kappa": 0.9296,
+  "accuracy": 0.9667,
+  "precision": 1.0,
+  "recall": 0.9474,
+  "confusion_matrix": {
+    "tn": 11,
+    "fp": 0,
+    "fn": 1,
+    "tp": 18
+  },
+  "timestamp_utc": "2026-11-29T21:34:13.304786+00:00"
+}
