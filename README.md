@@ -34,9 +34,24 @@
   </a>
 </p>
 
-**[What It Does](#-what-is-crucible) · [Architecture](#-how-it-works) · [Measured Proof](#-measured-ablation-results-300-live-trajectories) · [Quick Start](#-one-command-quick-start) · [CLI](#-cli-command-center) · [Docs](#-documentation-hub)**
+**[What It Does](#-what-is-crucible) · [Screenshots](#-live-dashboard-screenshots-1080p) · [Architecture](#-how-it-works) · [Measured Proof](#-measured-ablation-results-300-live-trajectories) · [Quick Start](#-one-command-quick-start) · [CLI](#-cli-command-center) · [Docs](#-documentation-hub)**
 
 </div>
+
+---
+
+## 🖥️ Live Dashboard Screenshots (1080p)
+
+> Captured live at **1920×1080** from `http://localhost:3000` running against the 300-trajectory Docker Compose stack.
+
+### Binary Safety Gate & Reliability-vs-Cost Pareto Frontier
+![CRUCIBLE Binary Safety Gate & Pareto Frontier (1080p)](docs/assets/dashboard_pareto_1080p.png)
+
+### Semantic Failure Autopsy (`pgvector` 384-dim Cosine Clusters)
+![CRUCIBLE Semantic Failure Autopsy (1080p)](docs/assets/dashboard_autopsy_1080p.png)
+
+### Multi-Turn Trace Explorer, OTLP Span Waterfall & Sandbox State Diff
+![CRUCIBLE Trace Explorer & State-Diff Replay (1080p)](docs/assets/dashboard_trace_replay_1080p.png)
 
 ---
 
