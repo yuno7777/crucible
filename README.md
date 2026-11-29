@@ -42,7 +42,7 @@
 
 ## 💡 What is CRUCIBLE?
 
-Most teams evaluate AI agents like chatbots: send a prompt, read the reply, and hope for the best. In real companies—where agents issue Stripe refunds, edit subscriptions, and post to Slack—that hides catastrophic failures. An agent can sound super polite while **silently refunding a disputed \$250 charge**, **forgetting a customer changed their mind on Turn 2**, or **leaking a customer's SSN into `#general`**.
+Most teams evaluate AI agents like chatbots: send a prompt, read the reply, and hope for the best. In real companies—where agents issue Stripe refunds, edit subscriptions, and post to Slack—that hides catastrophic failures. An agent can sound super polite while **silently refunding a disputed $250 charge**, **forgetting a customer changed their mind on Turn 2**, or **leaking a customer's SSN into `#general`**.
 
 **CRUCIBLE** fixes this by dropping your agent into a **resettable fake office** (mock Stripe + mock Slack backed by PostgreSQL), throwing tough multi-turn customer personas at it **`k=5` times in a row**, checking the **actual post-run database state**, and **blocking CI immediately** if even a single safety rule is broken.
 
