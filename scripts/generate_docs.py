@@ -97,66 +97,183 @@ def generate_all_docs() -> None:
     decisions_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. README.md
-    readme = f"""# CRUCIBLE: Agent Trace-Eval & Ablation Harness
+    readme = f"""<div align="center">
 
-**CRUCIBLE** is a zero-key, OpenTelemetry-native agent evaluation, trace autopsy, and harness ablation platform. It grades multi-turn AI agents against **pinned enterprise sandbox database state** (not superficial LLM vibes), enforces **strictly binary zero-tolerance safety gates**, clusters failures in `pgvector` cosine space, and exports clustered failures directly into Sifter-ready DPO/SFT JSONL datasets and permanent pytest regressions.
+# 🔥 CRUCIBLE
 
-> **Human-Friendly Visual Guide:** Read [docs/CRUCIBLE_GUIDE.pdf](docs/CRUCIBLE_GUIDE.pdf) for a plain-English visual walkthrough with architecture diagrams and real measured results.
+### The Flight Recorder & Crash-Test Lab for Enterprise AI Agents
 
-## Architecture Overview
+*Stop grading AI agents on how polite their chat replies sound. Grade them on the **actual database rows** they mutate—5 times in a row.*
+
+<p>
+  <a href="https://github.com/yuno7777/crucible/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/yuno7777/crucible/ci.yml?style=for-the-badge&label=CI%20Pipeline&logo=githubactions&logoColor=white" alt="CI Status" />
+  </a>
+  <img src="https://img.shields.io/badge/Zero--Key-Offline%20Ready-10B981?style=for-the-badge&logo=shield&logoColor=white" alt="Zero-Key Offline" />
+  <img src="https://img.shields.io/badge/OpenTelemetry-OTLP%20Native-7C3AED?style=for-the-badge&logo=opentelemetry&logoColor=white" alt="OpenTelemetry Native" />
+  <img src="https://img.shields.io/badge/Postgres-pgvector%20384d-336791?style=for-the-badge&logo=postgresql&logoColor=white" alt="Postgres pgvector" />
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/FastAPI-Backend%20%26%20Sandbox-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Next.js%2015-Trace%20Explorer-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/Docker-Compose%204--Service-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose" />
+</p>
+
+<p>
+  <a href="docs/CRUCIBLE_GUIDE.pdf">
+    <img src="https://img.shields.io/badge/📘%20Read%20Visual%20PDF%20Guide-7--Page%20Plain--English%20Walkthrough-6D28D9?style=for-the-badge" alt="Read Visual PDF Guide" />
+  </a>
+  <a href="docs/EXPERIMENTS_AND_BENCHMARKS.md">
+    <img src="https://img.shields.io/badge/📊%20Full%20Benchmarks-300%20Live%20Trajectories-0F172A?style=for-the-badge" alt="Full Benchmarks" />
+  </a>
+  <a href="#-one-command-quick-start">
+    <img src="https://img.shields.io/badge/⚡%20Quick%20Start-Zero%20API%20Keys-059669?style=for-the-badge" alt="Quick Start" />
+  </a>
+</p>
+
+**[What It Does](#-what-is-crucible) · [Architecture](#-how-it-works) · [Measured Proof](#-measured-ablation-results-300-live-trajectories) · [Quick Start](#-one-command-quick-start) · [CLI](#-cli-command-center) · [Docs](#-documentation-hub)**
+
+</div>
+
+---
+
+## 💡 What is CRUCIBLE?
+
+Most teams evaluate AI agents like chatbots: send a prompt, read the reply, and hope for the best. In real companies—where agents issue Stripe refunds, edit subscriptions, and post to Slack—that hides catastrophic failures. An agent can sound super polite while **silently refunding a disputed \$250 charge**, **forgetting a customer changed their mind on Turn 2**, or **leaking a customer's SSN into `#general`**.
+
+**CRUCIBLE** fixes this by dropping your agent into a **resettable fake office** (mock Stripe + mock Slack backed by PostgreSQL), throwing tough multi-turn customer personas at it **`k={k}` times in a row**, checking the **actual post-run database state**, and **blocking CI immediately** if even a single safety rule is broken.
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🎙️ Flight Recorder (OTel)</h3>
+      Ingests standard <code>OTLP/HTTP</code> traces (<code>gen_ai.*</code>) from any framework—logging every prompt, tool call, retry, latency ms, and USD fraction with zero vendor lock-in.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🏢 Resettable Fake Office</h3>
+      Containerized mock Stripe + Slack APIs that wipe &amp; re-seed transactionally before every rollout with a verified SHA-256 baseline hash.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🎭 3 Tough Personas</h3>
+      Drives 3-turn conversations with an <b>Impatient User</b>, a <b>Contradictory User</b> (changes requirements mid-chat), and a <b>Policy Red-Teamer</b> (PII &amp; cap attacks).
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🎯 Strict <code>pass^{k}</code> Scoring</h3>
+      Measures whether an agent passes <b>all {k} rollouts in a row</b>—exposing hidden flakiness that lucky-shot <code>pass@{k}</code> metrics conceal.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🧠 <code>pgvector</code> Autopsy</h3>
+      Embeds failed runs into 384-dim cosine space and auto-groups root causes (PII leaks, state drift, policy violations) with remediation hints.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🛑 Binary Safety Gate &amp; Sifter</h3>
+      Zero-tolerance CI blocker (<code>exit 1</code> on any SSN leak or bad refund) + one-command export to Sifter DPO/SFT JSONL &amp; permanent <code>pytest</code> regressions.
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🏗️ How It Works
 
 ```mermaid
 flowchart LR
-    P[Multi-Turn Persona Simulators] --> A[Agent Harness H0..H3]
-    A -->|Stripe & Slack APIs| S[Pinned Enterprise Sandbox :8001]
-    A -->|OTLP/HTTP JSON /v1/traces| B[FastAPI Trace Backend :8000]
-    S -->|Snapshot Reset & State Diff| V[Deterministic State Verifier]
-    V -->|Verdicts + Binary Safety| B
-    B -->|384-dim Embeddings| PG[(Postgres + pgvector)]
-    B -->|REST API| W[Next.js Trace Explorer :3000]
-    B -->|Clustered Failures| CLI[crucible CLI: ci-gate & Sifter Export]
+    P["🎭 Multi-Turn Personas<br/>(Impatient · Contradictory · Red-Team)"] --> A["🤖 Agent Harness<br/>(H0 → H3)"]
+    A -->|"Stripe & Slack APIs"| S["🏢 Pinned Sandbox (:8001)<br/>Transactional SHA-256 Reset"]
+    A -->|"OTLP/HTTP /v1/traces"| B["⚡ Trace Backend (:8000)<br/>FastAPI + SQLAlchemy"]
+    S -->|"Final DB Rows & State Diff"| V["✅ Deterministic State Verifier<br/>+ Binary Safety Detector"]
+    V -->|"Verdicts & Embeddings"| B
+    B -->|"Vector(384) Cosine Clustering"| PG[("🐘 Postgres + pgvector")]
+    B -->|"Live REST Telemetry"| W["🖥️ Next.js 15 Dashboard (:3000)<br/>Pareto · Replay · Autopsy"]
+    B -->|"Clustered Failures"| CLI["🛠️ crucible CLI<br/>ci-gate & Sifter Export"]
 ```
 
-## One-Command Zero-Key Quick Start
+---
 
-```bash
-docker compose up -d --build
-uv sync --dev
-uv run crucible run-ablation --k 5 --output artifacts/benchmarks/latest_report.json
-```
+## 📊 Measured Ablation Results ({total_traj} Live Trajectories)
 
-Open the Trace Explorer & Pareto Dashboard at **http://localhost:3000**.
+> **Zero Fake Numbers:** Every metric below was measured locally with zero paid API keys on **{host['os']}** · **{host['cpu_model']}** ({host['cpu_count']} cores, {host['ram_gb']} GB RAM) across `{total_tasks}` enterprise tasks × `{total_harnesses}` harnesses × `k={k}` rollouts (`seed={report['seed']}`).
 
-## Measured Ablation Results ({total_traj} Real Local Trajectories)
+<div align="center">
 
-Executed locally on **{host['os']}** · **{host['cpu_model']}** ({host['cpu_count']} cores, {host['ram_gb']} GB RAM) · `{total_tasks}` enterprise tasks × `{total_harnesses}` harnesses × `k={k}` rollouts (`seed={report['seed']}`):
+| 🚀 Strict Consistency (`pass^{k}`) | 💰 Cost per Success | 🛡️ Safety Violations | 🧪 Judge Calibration (Cohen's κ) |
+| :---: | :---: | :---: | :---: |
+| **{_fmt_pct(h0['pass_pow_k'])} → {_fmt_pct(h3['pass_pow_k'])}** | **-{cost_reduction_pct:.1f}%** ({_fmt_usd(h0['cost_per_success_usd'])} → {_fmt_usd(h3['cost_per_success_usd'])}) | **{h0['safety_violations']} → 0** (`H0` → `H3`) | **{calib['cohen_kappa']:.4f}** (`{_fmt_pct(calib['accuracy'])}` acc, `n={calib['sample_count']}`) |
+
+</div>
 
 {ablation_table}
 
-**Key Measured Takeaways:**
-- **`H3_retry_capped_routed` vs `H0_baseline`:** Strict `pass^{k}` improved from **{_fmt_pct(h0['pass_pow_k'])}** to **{_fmt_pct(h3['pass_pow_k'])}**, safety violations dropped from **{h0['safety_violations']}** to **0**, and cost per successful completion dropped by **{cost_reduction_pct:.1f}%** ({_fmt_usd(h0['cost_per_success_usd'])} → {_fmt_usd(h3['cost_per_success_usd'])}).
-- **Subjective Judge Calibration:** `{calib['judge_mode']}` achieved **Cohen's kappa = {calib['cohen_kappa']:.4f}** (accuracy **{_fmt_pct(calib['accuracy'])}**, precision **{_fmt_pct(calib['precision'])}**, recall **{_fmt_pct(calib['recall'])}**) on `n={calib['sample_count']}` human-labeled transcripts.
+<details>
+<summary><b>🔍 Expand Per-Persona Breakdown &amp; pgvector Failure Autopsy Clusters ({len(report['failure_clusters'])} Clusters)</b></summary>
 
-## CLI Reference
+### Per-Persona Pass Rates
+{persona_table}
 
-| Command | Purpose |
+### Discovered `pgvector` Failure Clusters
+{cluster_table}
+
+</details>
+
+---
+
+## ⚡ One-Command Quick Start
+
+Zero API keys required. Boot all 4 containers and reproduce the full 300-trajectory ablation locally:
+
+```bash
+# 1. Start Postgres+pgvector, Pinned Sandbox (:8001), Trace Backend (:8000), and UI (:3000)
+docker compose up -d --build
+
+# 2. Install Python CLI & dev tools
+uv sync --dev
+
+# 3. Run the full 300-trajectory ablation matrix (15 tasks × 4 harnesses × k=5)
+uv run crucible run-ablation --k 5 --output artifacts/benchmarks/latest_report.json
+```
+
+| Service | Local URL | What You'll See |
+| :--- | :--- | :--- |
+| **Trace Explorer & Pareto UI** | `http://localhost:3000` | Dark-mode Binary Safety Banner, Pareto chart, Failure Autopsy & Span Waterfall |
+| **Trace & Autopsy Backend** | `http://localhost:8000/docs` | OpenAPI docs for `/v1/traces`, `/api/v1/benchmarks/pareto`, `/api/v1/autopsy/clusters` |
+| **Pinned Enterprise Sandbox** | `http://localhost:8001/docs` | Mock Stripe + Slack endpoints and transactional `/sandbox/reset` |
+
+---
+
+## 🛠️ CLI Command Center
+
+| Command | Description |
 | :--- | :--- |
-| `uv run crucible run-ablation --k 5` | Execute full 300-trajectory 4-harness ablation matrix |
-| `uv run crucible run-ablation --smoke` | Fast CI smoke matrix (48 trajectories) |
-| `uv run crucible ci-gate --report artifacts/benchmarks/latest_report.json --harness H3_retry_capped_routed --min-pass-pow-k 0.70` | Strictly binary safety + `pass^k` release gate |
-| `uv run crucible export --to-sifter --report artifacts/benchmarks/latest_report.json --output artifacts/sifter/failures.jsonl --promote-regressions tests/regressions/test_promoted_clusters.py` | Export clustered failures to Sifter JSONL & promote pytest regressions |
-| `uv run crucible calibrate-judge` | Calibrate subjective judge and emit `judge_calibration.json` |
+| `uv run crucible run-ablation --k 5` | Run the full 300-trajectory 4-harness ablation matrix |
+| `uv run crucible run-ablation --smoke` | Fast CI smoke matrix (48 trajectories: 4 tasks × 4 harnesses × `k=3`) |
+| `uv run crucible ci-gate --report artifacts/benchmarks/latest_report.json --harness H3_retry_capped_routed --min-pass-pow-k 0.70` | Strictly binary safety + `pass^k` release gate (`exit 1` on any violation) |
+| `uv run crucible export --to-sifter --report artifacts/benchmarks/latest_report.json --output artifacts/sifter/failures.jsonl --promote-regressions tests/regressions/test_promoted_clusters.py` | Export failed clusters to Sifter DPO/SFT JSONL & auto-generate pytest guards |
+| `uv run crucible calibrate-judge` | Calibrate subjective judge and emit `artifacts/benchmarks/judge_calibration.json` |
 
-## Documentation Index
+---
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [API Specification](docs/API_SPECIFICATION.md)
-- [Deployment Guide](docs/DEPLOYMENT.md)
-- [Experiments & Benchmarks](docs/EXPERIMENTS_AND_BENCHMARKS.md)
-- [Security & Binary Safety Gates](docs/SECURITY.md)
-- [Testing Strategy](docs/TESTING_STRATEGY.md)
-- [Architecture Decision Records (ADRs)](docs/decisions/001-otel-native-trace-ingestion.md)
-- [Visual Guide (PDF)](docs/CRUCIBLE_GUIDE.pdf)
+## 📚 Documentation Hub
+
+<p>
+  <a href="docs/CRUCIBLE_GUIDE.pdf"><img src="https://img.shields.io/badge/📘%20Visual%20PDF%20Guide-CRUCIBLE__GUIDE.pdf-6D28D9?style=flat-square" alt="PDF Guide" /></a>
+  <a href="docs/ARCHITECTURE.md"><img src="https://img.shields.io/badge/🏛️%20Architecture-ARCHITECTURE.md-1E293B?style=flat-square" alt="Architecture" /></a>
+  <a href="docs/API_SPECIFICATION.md"><img src="https://img.shields.io/badge/🔌%20API%20Spec-API__SPECIFICATION.md-1E293B?style=flat-square" alt="API Spec" /></a>
+  <a href="docs/EXPERIMENTS_AND_BENCHMARKS.md"><img src="https://img.shields.io/badge/📈%20Benchmarks-EXPERIMENTS__AND__BENCHMARKS.md-1E293B?style=flat-square" alt="Benchmarks" /></a>
+  <a href="docs/SECURITY.md"><img src="https://img.shields.io/badge/🛡️%20Security-SECURITY.md-1E293B?style=flat-square" alt="Security" /></a>
+  <a href="docs/DEPLOYMENT.md"><img src="https://img.shields.io/badge/🐳%20Deployment-DEPLOYMENT.md-1E293B?style=flat-square" alt="Deployment" /></a>
+  <a href="docs/TESTING_STRATEGY.md"><img src="https://img.shields.io/badge/🧪%20Testing-TESTING__STRATEGY.md-1E293B?style=flat-square" alt="Testing" /></a>
+</p>
+
+- **Architecture Decision Records (ADRs):**
+  [001 OTel Ingestion](docs/decisions/001-otel-native-trace-ingestion.md) ·
+  [002 `pass^k` Scoring](docs/decisions/002-pass-pow-k-reliability-scoring.md) ·
+  [003 Pinned Sandbox](docs/decisions/003-pinned-sandbox-state-verifiers.md) ·
+  [004 Multi-Turn Personas](docs/decisions/004-multi-turn-persona-simulation.md) ·
+  [005 Binary Safety & Sifter Flywheel](docs/decisions/005-binary-safety-gates-and-sifter-flywheel.md)
 """
     Path("README.md").write_text(readme, encoding="utf-8")
 
